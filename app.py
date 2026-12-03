@@ -32,6 +32,8 @@ from flask_wtf.csrf import CSRFProtect
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
 from markupsafe import escape, Markup
+
+from migrate import run_migrations
 import markdown as md_lib
 import bleach
 from werkzeug.security import generate_password_hash, check_password_hash
@@ -42,9 +44,9 @@ from werkzeug.utils import secure_filename
 load_dotenv()
 
 APP_DIR = Path(__file__).parent
-DB_PATH = APP_DIR / "data" / "community.db"
+DB_PATH = Path(os.environ.get("COMMUNITY_DB_PATH") or APP_DIR / "data" / "community.db")
 
-UPLOAD_DIR = APP_DIR / "uploads"
+UPLOAD_DIR = Path(os.environ.get("COMMUNITY_UPLOAD_DIR") or APP_DIR / "uploads")
 UPLOAD_DIR.mkdir(exist_ok=True)
 ALLOWED_EXTENSIONS = {"pdf", "doc", "docx", "ppt", "pptx", "xls", "xlsx", "txt", "csv", "zip",
                       "png", "jpg", "jpeg", "gif", "svg", "mp4", "mov", "webm"}
@@ -58,6 +60,7 @@ app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 app.config["SESSION_COOKIE_SECURE"] = os.environ.get("FLASK_ENV") == "production"
 app.config["PERMANENT_SESSION_LIFETIME"] = 86400 * 7  # 7 days
 app.config["WTF_CSRF_TIME_LIMIT"] = 3600  # 1 hour CSRF token validity
+app.config["DATABASE"] = str(DB_PATH)
 DEFAULT_PORT = int(os.environ.get("PORT", 5001))
 
 # Refuse to boot with default secret key in production
@@ -204,7 +207,7 @@ def verify_token(token, salt="default", max_age=3600):
 
 def get_db():
     if "db" not in g:
-        g.db = sqlite3.connect(str(DB_PATH))
+        g.db = sqlite3.connect(app.config["DATABASE"])
         g.db.row_factory = sqlite3.Row
         g.db.execute("PRAGMA journal_mode=WAL")
         g.db.execute("PRAGMA foreign_keys=ON")
@@ -217,184 +220,9 @@ def close_db(exc):
         db.close()
 
 def init_db():
+    """Bring the schema up to date (see migrate.py), then seed a first admin on an empty install."""
+    run_migrations(DB_PATH)
     db = sqlite3.connect(str(DB_PATH))
-    db.execute("PRAGMA journal_mode=WAL")
-    db.execute("PRAGMA foreign_keys=ON")
-    db.executescript("""
-        CREATE TABLE IF NOT EXISTS users (
-            id            INTEGER PRIMARY KEY AUTOINCREMENT,
-            name          TEXT NOT NULL,
-            email         TEXT NOT NULL UNIQUE COLLATE NOCASE,
-            password_hash TEXT NOT NULL,
-            is_admin      INTEGER NOT NULL DEFAULT 0,
-            email_verified INTEGER NOT NULL DEFAULT 0,
-            bio           TEXT DEFAULT '',
-            location      TEXT DEFAULT '',
-            website       TEXT DEFAULT '',
-            created       TEXT NOT NULL
-        );
-
-        CREATE TABLE IF NOT EXISTS communities (
-            id            INTEGER PRIMARY KEY AUTOINCREMENT,
-            name          TEXT NOT NULL,
-            slug          TEXT NOT NULL UNIQUE,
-            description   TEXT DEFAULT '',
-            owner_id      INTEGER NOT NULL,
-            welcome_message TEXT DEFAULT '',
-            created       TEXT NOT NULL,
-            FOREIGN KEY (owner_id) REFERENCES users(id) ON DELETE CASCADE
-        );
-
-        CREATE TABLE IF NOT EXISTS memberships (
-            id            INTEGER PRIMARY KEY AUTOINCREMENT,
-            user_id       INTEGER NOT NULL,
-            community_id  INTEGER NOT NULL,
-            role          TEXT NOT NULL DEFAULT 'member',
-            joined        TEXT NOT NULL,
-            FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
-            FOREIGN KEY (community_id) REFERENCES communities(id) ON DELETE CASCADE,
-            UNIQUE(user_id, community_id)
-        );
-
-        CREATE TABLE IF NOT EXISTS posts (
-            id            INTEGER PRIMARY KEY AUTOINCREMENT,
-            community_id  INTEGER NOT NULL,
-            user_id       INTEGER NOT NULL,
-            title         TEXT NOT NULL,
-            body          TEXT DEFAULT '',
-            category      TEXT DEFAULT '',
-            is_pinned     INTEGER NOT NULL DEFAULT 0,
-            created       TEXT NOT NULL,
-            updated       TEXT NOT NULL,
-            FOREIGN KEY (community_id) REFERENCES communities(id) ON DELETE CASCADE,
-            FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
-        );
-
-        CREATE TABLE IF NOT EXISTS comments (
-            id            INTEGER PRIMARY KEY AUTOINCREMENT,
-            post_id       INTEGER NOT NULL,
-            user_id       INTEGER NOT NULL,
-            body          TEXT NOT NULL,
-            parent_id     INTEGER DEFAULT NULL,
-            created       TEXT NOT NULL,
-            FOREIGN KEY (post_id) REFERENCES posts(id) ON DELETE CASCADE,
-            FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
-            FOREIGN KEY (parent_id) REFERENCES comments(id) ON DELETE CASCADE
-        );
-
-        CREATE TABLE IF NOT EXISTS comment_votes (
-            id            INTEGER PRIMARY KEY AUTOINCREMENT,
-            comment_id    INTEGER NOT NULL,
-            user_id       INTEGER NOT NULL,
-            value         INTEGER NOT NULL DEFAULT 0,
-            created       TEXT NOT NULL,
-            FOREIGN KEY (comment_id) REFERENCES comments(id) ON DELETE CASCADE,
-            FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
-            UNIQUE(comment_id, user_id)
-        );
-
-        CREATE TABLE IF NOT EXISTS comment_awards (
-            id            INTEGER PRIMARY KEY AUTOINCREMENT,
-            comment_id    INTEGER NOT NULL,
-            user_id       INTEGER NOT NULL,
-            emoji         TEXT NOT NULL,
-            created       TEXT NOT NULL,
-            FOREIGN KEY (comment_id) REFERENCES comments(id) ON DELETE CASCADE,
-            FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
-            UNIQUE(comment_id, user_id, emoji)
-        );
-
-        CREATE TABLE IF NOT EXISTS events (
-            id            INTEGER PRIMARY KEY AUTOINCREMENT,
-            community_id  INTEGER NOT NULL,
-            user_id       INTEGER NOT NULL,
-            title         TEXT NOT NULL,
-            description   TEXT DEFAULT '',
-            event_date    TEXT NOT NULL,
-            event_time    TEXT DEFAULT '',
-            end_time      TEXT DEFAULT '',
-            location      TEXT DEFAULT '',
-            location_type TEXT NOT NULL DEFAULT 'in-person',
-            link          TEXT DEFAULT '',
-            created       TEXT NOT NULL,
-            FOREIGN KEY (community_id) REFERENCES communities(id) ON DELETE CASCADE,
-            FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
-        );
-
-        CREATE TABLE IF NOT EXISTS rsvps (
-            id            INTEGER PRIMARY KEY AUTOINCREMENT,
-            event_id      INTEGER NOT NULL,
-            user_id       INTEGER NOT NULL,
-            status        TEXT NOT NULL DEFAULT 'going',
-            created       TEXT NOT NULL,
-            FOREIGN KEY (event_id) REFERENCES events(id) ON DELETE CASCADE,
-            FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
-            UNIQUE(event_id, user_id)
-        );
-
-        CREATE TABLE IF NOT EXISTS resources (
-            id            INTEGER PRIMARY KEY AUTOINCREMENT,
-            community_id  INTEGER NOT NULL,
-            user_id       INTEGER NOT NULL,
-            title         TEXT NOT NULL,
-            description   TEXT DEFAULT '',
-            resource_type TEXT NOT NULL DEFAULT 'file',
-            file_path     TEXT DEFAULT '',
-            file_name     TEXT DEFAULT '',
-            file_size     INTEGER DEFAULT 0,
-            url           TEXT DEFAULT '',
-            tags          TEXT DEFAULT '',
-            created       TEXT NOT NULL,
-            FOREIGN KEY (community_id) REFERENCES communities(id) ON DELETE CASCADE,
-            FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
-        );
-
-        CREATE TABLE IF NOT EXISTS votes (
-            id            INTEGER PRIMARY KEY AUTOINCREMENT,
-            post_id       INTEGER NOT NULL,
-            user_id       INTEGER NOT NULL,
-            value         INTEGER NOT NULL DEFAULT 0,
-            created       TEXT NOT NULL,
-            FOREIGN KEY (post_id) REFERENCES posts(id) ON DELETE CASCADE,
-            FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
-            UNIQUE(post_id, user_id)
-        );
-
-        CREATE TABLE IF NOT EXISTS bookmarks (
-            id            INTEGER PRIMARY KEY AUTOINCREMENT,
-            post_id       INTEGER NOT NULL,
-            user_id       INTEGER NOT NULL,
-            created       TEXT NOT NULL,
-            FOREIGN KEY (post_id) REFERENCES posts(id) ON DELETE CASCADE,
-            FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
-            UNIQUE(post_id, user_id)
-        );
-
-        CREATE TABLE IF NOT EXISTS follows (
-            id            INTEGER PRIMARY KEY AUTOINCREMENT,
-            post_id       INTEGER NOT NULL,
-            user_id       INTEGER NOT NULL,
-            created       TEXT NOT NULL,
-            FOREIGN KEY (post_id) REFERENCES posts(id) ON DELETE CASCADE,
-            FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
-            UNIQUE(post_id, user_id)
-        );
-
-        CREATE TABLE IF NOT EXISTS notifications (
-            id            INTEGER PRIMARY KEY AUTOINCREMENT,
-            user_id       INTEGER NOT NULL,
-            community_id  INTEGER NOT NULL,
-            post_id       INTEGER,
-            type          TEXT NOT NULL,
-            message       TEXT NOT NULL,
-            is_read       INTEGER NOT NULL DEFAULT 0,
-            created       TEXT NOT NULL,
-            FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
-            FOREIGN KEY (community_id) REFERENCES communities(id) ON DELETE CASCADE,
-            FOREIGN KEY (post_id) REFERENCES posts(id) ON DELETE SET NULL
-        );
-    """)
-
     # Create default platform admin if no users exist
     row = db.execute("SELECT COUNT(*) FROM users").fetchone()
     if row[0] == 0:

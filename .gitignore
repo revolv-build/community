@@ -5,3 +5,4 @@ __pycache__/
 venv/
 uploads/
 static/screenshots/
+.pytest_cache/
