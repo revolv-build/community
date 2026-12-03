@@ -164,7 +164,7 @@ systemctl restart community
 - Some templates from the original single-tenant build are still in `templates/` (home.html, members.html, post.html, profile.html, new_post.html) — orphaned, can be deleted
 - Screenshots are from the old single-tenant version — need recapturing
 - SQLite will bottleneck under concurrent write load — plan PostgreSQL migration
-- Tests cover routes and core flows (330 tests) but not templates' JS behaviour or email content
+- Tests cover routes and core flows (335 tests) but not templates' JS behaviour or email content
 - No rich text editor — posts and comments are plain text only
 - No avatar/profile photo uploads — using initial letter badges
 - No OAuth (Google/GitHub login)
@@ -337,7 +337,7 @@ Done (branch `refactor/blueprints-migrations`):
 - Committed the pending sidebar v2 redesign on main (it was already live on disk via Nginx)
 - `migrate.py` + `migrations/001_baseline.sql` (exact live schema, verified column-for-column, no-op on live)
 - `app.py` split into `core.py`, `extensions.py`, 13 blueprints; `app.py` is now ~85 lines
-- pytest suite: 330 tests (route snapshot, all pages × 5 user types, all POSTs, auth/permissions/joining/posts/RSVP waitlist/points/roles/impersonation/GDPR, CSRF, rate limiting, tokens, migrations)
+- pytest suite: 335 tests (route snapshot, all pages × 5 user types, all POSTs, auth/permissions/joining/posts/RSVP waitlist/points/roles/impersonation/GDPR, CSRF, rate limiting, tokens, migrations)
 - Verified: tests green before and after the split; 216 page renders against a live-data copy byte-identical old vs new; gunicorn 4-worker boot applies the baseline once
 - CI runs tests on push/PR, deploys main only on green
 
