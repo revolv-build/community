@@ -47,111 +47,122 @@
     <div class="sidebar-backdrop" onclick="document.querySelector('.sidebar').classList.remove('sidebar-open')"></div>
 
     <!-- Sidebar -->
-    <aside class="sidebar">
-      <div class="sidebar-header">
-        <a href="/c/{{ community.slug }}/" class="sidebar-logo">&#9672;</a>
-        <div class="sidebar-community">
-          <div class="sidebar-community-name">{{ community.name }}</div>
-          {% if community.description %}
-          <div class="sidebar-community-desc">{{ community.description[:60] }}{{ '...' if community.description|length > 60 else '' }}</div>
-          {% endif %}
-        </div>
+    <aside class="sidebar sb2">
+      <!-- Logo + Community Name -->
+      <div class="sb2-header">
+        <a href="/c/{{ community.slug }}/" class="sb2-logo">
+          <span class="sb2-logo-icon">&#9672;</span>
+          <span class="sb2-logo-text">{{ community.name }}</span>
+        </a>
       </div>
 
-      <div class="sidebar-section">
-        <div class="sidebar-label">Community</div>
-        <a href="/c/{{ community.slug }}/" class="sidebar-link {% if request.path == '/c/' + community.slug + '/' %}active{% endif %}">
-          <span class="sidebar-icon">&#9783;</span> Feed
-        </a>
-        <a href="/c/{{ community.slug }}/events" class="sidebar-link {% if '/events' in request.path %}active{% endif %}">
-          <span class="sidebar-icon">&#9737;</span> Events
-        </a>
-        <a href="/c/{{ community.slug }}/resources" class="sidebar-link {% if '/resources' in request.path %}active{% endif %}">
-          <span class="sidebar-icon">&#9776;</span> Resources
-        </a>
-        <a href="/c/{{ community.slug }}/members" class="sidebar-link {% if '/members' in request.path %}active{% endif %}">
-          <span class="sidebar-icon">&#9673;</span> Members
-        </a>
-        <a href="/c/{{ community.slug }}/insights" class="sidebar-link {% if '/insights' in request.path %}active{% endif %}">
-          <span class="sidebar-icon">&#9733;</span> Insights
-        </a>
-        {% if community.channel_jobs %}
-        <a href="/c/{{ community.slug }}/jobs" class="sidebar-link {% if '/jobs' in request.path %}active{% endif %}">
-          <span class="sidebar-icon">&#9881;</span> Jobs
-        </a>
-        {% endif %}
+      <!-- Search -->
+      <div class="sb2-search">
+        <form method="GET" action="/c/{{ community.slug }}/">
+          <input name="q" placeholder="Search..." class="sb2-search-input" />
+        </form>
       </div>
 
-      {% if community.channel_podcasts or community.channel_news or community.channel_blog or community.channel_newsletter %}
-      <div class="sidebar-section">
-        <div class="sidebar-label">Content</div>
-        {% if community.channel_blog %}
-        <a href="/c/{{ community.slug }}/channel/blog" class="sidebar-link {% if '/channel/blog' in request.path %}active{% endif %}">
-          <span class="sidebar-icon">✍️</span> Blog
+      <!-- Main Nav -->
+      <div class="sb2-nav">
+        <a href="/c/{{ community.slug }}/" class="sb2-link {% if request.path == '/c/' + community.slug + '/' %}sb2-active{% endif %}">
+          <span class="sb2-icon">🏠</span> Feed
         </a>
-        {% endif %}
-        {% if community.channel_podcasts %}
-        <a href="/c/{{ community.slug }}/channel/podcasts" class="sidebar-link {% if '/channel/podcasts' in request.path %}active{% endif %}">
-          <span class="sidebar-icon">🎙️</span> Podcasts
+        <a href="/c/{{ community.slug }}/events" class="sb2-link {% if '/events' in request.path %}sb2-active{% endif %}">
+          <span class="sb2-icon">📅</span> Events
         </a>
-        {% endif %}
-        {% if community.channel_news %}
-        <a href="/c/{{ community.slug }}/channel/news" class="sidebar-link {% if '/channel/news' in request.path %}active{% endif %}">
-          <span class="sidebar-icon">📰</span> News
+        <a href="/c/{{ community.slug }}/resources" class="sb2-link {% if '/resources' in request.path %}sb2-active{% endif %}">
+          <span class="sb2-icon">📚</span> Resources
         </a>
-        {% endif %}
-        {% if community.channel_newsletter %}
-        <a href="/c/{{ community.slug }}/channel/newsletter" class="sidebar-link {% if '/channel/newsletter' in request.path %}active{% endif %}">
-          <span class="sidebar-icon">📧</span> Newsletter
+        <a href="/c/{{ community.slug }}/members" class="sb2-link {% if '/members' in request.path %}sb2-active{% endif %}">
+          <span class="sb2-icon">👥</span> Members
         </a>
-        {% endif %}
-      </div>
-      {% endif %}
-
-      <div class="sidebar-section">
-        <div class="sidebar-label">You</div>
-        <a href="/c/{{ community.slug }}/bookmarks" class="sidebar-link {% if '/bookmarks' in request.path %}active{% endif %}">
-          <span class="sidebar-icon">&#9734;</span> Bookmarks
-        </a>
-        <a href="/c/{{ community.slug }}/drafts" class="sidebar-link {% if '/drafts' in request.path %}active{% endif %}">
-          <span class="sidebar-icon">&#9998;</span> Drafts
-        </a>
-        <a href="/c/{{ community.slug }}/notifications" class="sidebar-link {% if '/notifications' in request.path %}active{% endif %}">
-          <span class="sidebar-icon">&#9670;</span> Notifications
+        <a href="/c/{{ community.slug }}/notifications" class="sb2-link {% if '/notifications' in request.path %}sb2-active{% endif %}">
+          <span class="sb2-icon">🔔</span> Notifications
           {% if g.notif_count is defined and g.notif_count > 0 %}
           <span class="notif-badge">{{ g.notif_count }}</span>
           {% endif %}
         </a>
+        <a href="/c/{{ community.slug }}/insights" class="sb2-link {% if '/insights' in request.path %}sb2-active{% endif %}">
+          <span class="sb2-icon">⭐</span> Insights
+        </a>
+        {% if community.channel_jobs %}
+        <a href="/c/{{ community.slug }}/jobs" class="sb2-link {% if '/jobs' in request.path %}sb2-active{% endif %}">
+          <span class="sb2-icon">💼</span> Jobs
+        </a>
+        {% endif %}
       </div>
 
-      {% if membership.role in ('owner', 'admin') %}
-      <div class="sidebar-section">
-        <div class="sidebar-label">Manage</div>
-        <a href="/c/{{ community.slug }}/settings" class="sidebar-link {% if '/settings' in request.path and 'tab' not in request.url %}active{% endif %}">
-          <span class="sidebar-icon">&#9881;</span> Overview
+      <!-- Content Channels -->
+      {% if community.channel_podcasts or community.channel_news or community.channel_blog or community.channel_newsletter %}
+      <div class="sb2-section-label">CONTENT</div>
+      <div class="sb2-nav">
+        {% if community.channel_blog %}
+        <a href="/c/{{ community.slug }}/channel/blog" class="sb2-link {% if '/channel/blog' in request.path %}sb2-active{% endif %}">
+          <span class="sb2-icon">✍️</span> Blog
         </a>
-        <a href="/c/{{ community.slug }}/settings?tab=activity" class="sidebar-link {% if 'tab=activity' in request.url %}active{% endif %}">
-          <span class="sidebar-icon">&#9889;</span> Activity
+        {% endif %}
+        {% if community.channel_podcasts %}
+        <a href="/c/{{ community.slug }}/channel/podcasts" class="sb2-link {% if '/channel/podcasts' in request.path %}sb2-active{% endif %}">
+          <span class="sb2-icon">🎙️</span> Podcasts
         </a>
-        <a href="/c/{{ community.slug }}/settings?tab=general" class="sidebar-link {% if 'tab=general' in request.url %}active{% endif %}">
-          <span class="sidebar-icon">&#9998;</span> Settings
+        {% endif %}
+        {% if community.channel_news %}
+        <a href="/c/{{ community.slug }}/channel/news" class="sb2-link {% if '/channel/news' in request.path %}sb2-active{% endif %}">
+          <span class="sb2-icon">📰</span> News
         </a>
-        <a href="/c/{{ community.slug }}/lander" class="sidebar-link {% if '/lander' in request.path %}active{% endif %}">
-          <span class="sidebar-icon">&#9638;</span> Lander
+        {% endif %}
+        {% if community.channel_newsletter %}
+        <a href="/c/{{ community.slug }}/channel/newsletter" class="sb2-link {% if '/channel/newsletter' in request.path %}sb2-active{% endif %}">
+          <span class="sb2-icon">📧</span> Newsletter
         </a>
+        {% endif %}
       </div>
       {% endif %}
 
-      <div class="sidebar-footer">
-        <a href="/dashboard" class="sidebar-link">
-          <span class="sidebar-icon">&#8592;</span> My Communities
+      <!-- Other -->
+      <div class="sb2-section-label">OTHER</div>
+      <div class="sb2-nav">
+        <a href="/c/{{ community.slug }}/bookmarks" class="sb2-link {% if '/bookmarks' in request.path %}sb2-active{% endif %}">
+          <span class="sb2-icon">⭐</span> Bookmarks
         </a>
-        <a href="/account" class="sidebar-link">
-          <span class="sidebar-icon">&#9679;</span> {{ current_user.name }}
+        <a href="/c/{{ community.slug }}/drafts" class="sb2-link {% if '/drafts' in request.path %}sb2-active{% endif %}">
+          <span class="sb2-icon">📝</span> Drafts
         </a>
-        <a href="/logout" class="sidebar-link">
-          <span class="sidebar-icon">&#8594;</span> Log out
+        {% if membership.role in ('owner', 'admin') %}
+        <a href="/c/{{ community.slug }}/settings" class="sb2-link {% if '/settings' in request.path %}sb2-active{% endif %}">
+          <span class="sb2-icon">⚙️</span> Settings
         </a>
+        <a href="/c/{{ community.slug }}/lander" class="sb2-link {% if '/lander' in request.path %}sb2-active{% endif %}">
+          <span class="sb2-icon">🎨</span> Lander
+        </a>
+        {% endif %}
+      </div>
+
+      <!-- Spacer -->
+      <div style="flex:1;"></div>
+
+      <!-- Promo Card -->
+      <div class="sb2-promo">
+        <div class="sb2-promo-title">&#10024; Community Pro</div>
+        <div class="sb2-promo-text">Unlock analytics, integrations, and custom branding.</div>
+        <a href="/c/{{ community.slug }}/settings?tab=general" class="sb2-promo-btn">Manage Community</a>
+      </div>
+
+      <!-- User Profile -->
+      <div class="sb2-profile">
+        <div class="sb2-profile-avatar">
+          {% if current_user.avatar_path %}
+          <img src="/uploads/{{ current_user.avatar_path }}" />
+          {% else %}
+          <span>{{ current_user.name[0] | upper }}</span>
+          {% endif %}
+        </div>
+        <div class="sb2-profile-info">
+          <div class="sb2-profile-name">{{ current_user.name }}</div>
+          <div class="sb2-profile-email">{{ current_user.email }}</div>
+        </div>
+        <a href="/dashboard" class="sb2-profile-switch" title="Switch community">&#8645;</a>
       </div>
     </aside>
 
